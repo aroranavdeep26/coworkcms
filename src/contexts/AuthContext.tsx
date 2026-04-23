@@ -5,8 +5,6 @@ import { User, Session } from '@supabase/supabase-js';
 interface AuthContextType {
   user: User | null;
   session: Session | null;
-  login: (email: string, password: string) => Promise<{ error?: string }>;
-  logout: () => void;
   loading: boolean;
 }
 
@@ -39,43 +37,32 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
       }
     );
 
-    // THEN check for existing session
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      setSession(session);
-      setUser(session?.user ?? null);
-      setLoading(false);
+    // THEN check for existing session, signing in anonymously if none exists
+    supabase.auth.getSession().then(async ({ data: { session } }) => {
+      if (session) {
+        setSession(session);
+        setUser(session.user);
+        setLoading(false);
+      } else {
+        const { data, error } = await supabase.auth.signInAnonymously();
+        if (error) {
+          console.error('Anonymous sign-in failed:', error);
+          setLoading(false);
+        } else {
+          setSession(data.session);
+          setUser(data.user);
+          setLoading(false);
+        }
+      }
     });
 
     return () => subscription.unsubscribe();
   }, []);
 
-  const login = async (email: string, password: string) => {
-    try {
-      const { error } = await supabase.auth.signInWithPassword({
-        email,
-        password,
-      });
-
-      if (error) {
-        return { error: error.message };
-      }
-
-      return {};
-    } catch (error) {
-      return { error: 'Login failed. Please try again.' };
-    }
-  };
-
-  const logout = async () => {
-    await supabase.auth.signOut();
-  };
-
   const value = {
     user,
     session,
-    login,
-    logout,
-    loading
+    loading,
   };
 
   return (

@@ -1,6 +1,6 @@
 
 import { useState } from "react";
-import { Plus, Search, Filter, TrendingUp, Users, CheckCircle, Download, LogOut, Trash2 } from "lucide-react";
+import { Plus, Search, Filter, TrendingUp, Users, CheckCircle, Download, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -14,7 +14,6 @@ import * as XLSX from 'xlsx';
 
 const Index = () => {
   const { cases, loading, createCase, updateCase, deleteCase, addNote, deleteNote, updateNote, updateNoteDate, refetch } = useClientCases();
-  const { user, logout } = useAuth();
   const { toast } = useToast();
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState<string>('all');
@@ -114,13 +113,8 @@ const Index = () => {
         <div className="mb-8">
           <div className="flex justify-between items-start">
             <div>
-              <h1 className="text-4xl font-bold text-primary mb-2">nexUS Cowork Client Management System</h1>
+              <h1 className="text-4xl font-bold text-primary mb-2">Client Management System</h1>
               <p className="text-muted-foreground">Track your client journey from first contact to conversion</p>
-              <div className="mt-2 flex items-center gap-4">
-                <span className="text-sm text-muted-foreground">
-                  Welcome, <span className="font-medium">{user?.email}</span>
-                </span>
-              </div>
             </div>
             <div className="flex gap-2">
               <Button 
@@ -130,14 +124,6 @@ const Index = () => {
               >
                 <Download className="h-4 w-4" />
                 Export to Excel
-              </Button>
-              <Button 
-                onClick={logout}
-                variant="outline"
-                className="flex items-center gap-2"
-              >
-                <LogOut className="h-4 w-4" />
-                Logout
               </Button>
             </div>
           </div>

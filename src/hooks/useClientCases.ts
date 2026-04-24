@@ -1,6 +1,4 @@
-import { useState, useEffect } from 'react';
-import { supabase } from '@/integrations/supabase/client';
-import { useAuth } from '@/contexts/AuthContext';
+import { useState, useEffect, useCallback } from 'react';
 import { useToast } from '@/hooks/use-toast';
 
 export interface ClientCase {
@@ -24,395 +22,210 @@ export interface ClientCase {
   requirements?: Record<string, boolean>;
 }
 
+const STORAGE_KEY = 'client_cases_v1';
+
+const loadFromStorage = (): ClientCase[] => {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch (error) {
+    console.error('Failed to load cases from storage:', error);
+    return [];
+  }
+};
+
+const saveToStorage = (cases: ClientCase[]) => {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(cases));
+  } catch (error) {
+    console.error('Failed to save cases to storage:', error);
+  }
+};
+
+const todayISODate = () => new Date().toISOString().split('T')[0];
+
 export const useClientCases = () => {
   const [cases, setCases] = useState<ClientCase[]>([]);
   const [loading, setLoading] = useState(true);
-  const { user } = useAuth();
   const { toast } = useToast();
 
-  const fetchCases = async () => {
-    if (!user) return;
+  useEffect(() => {
+    setCases(loadFromStorage());
+    setLoading(false);
+  }, []);
 
-    try {
-      // Use service role to bypass RLS temporarily
-      const { data: casesData, error: casesError } = await supabase
-        .from('client_cases')
-        .select(`
-          *,
-          case_notes (*)
-        `)
-        .order('created_at', { ascending: false });
+  const persist = useCallback((next: ClientCase[]) => {
+    setCases(next);
+    saveToStorage(next);
+  }, []);
 
-      if (casesError) throw casesError;
+  const fetchCases = useCallback(async () => {
+    setCases(loadFromStorage());
+  }, []);
 
-      const formattedCases: ClientCase[] = casesData?.map(caseData => ({
-        id: caseData.id,
-        clientName: caseData.client_name,
-        company: caseData.company,
-        email: caseData.email,
-        phone: caseData.phone,
-        initialContact: caseData.initial_contact as ClientCase['initialContact'],
-        status: caseData.status as ClientCase['status'],
-        createdAt: caseData.created_at?.split('T')[0] || '',
-        lastActivity: caseData.last_activity?.split('T')[0] || '',
-        value: caseData.potential_value,
-        requirements: (caseData.requirements as Record<string, boolean>) || {},
-        notes: caseData.case_notes?.map((note: any) => ({
-          id: note.id,
-          date: note.note_date,
-          time: note.note_time,
-          content: note.content,
-          type: note.note_type
-        })) || []
-      })) || [];
-
-      setCases(formattedCases);
-    } catch (error) {
-      console.error('Error fetching cases:', error);
-      toast({
-        title: "Error",
-        description: "Failed to fetch client cases",
-        variant: "destructive",
-      });
-    } finally {
-      setLoading(false);
+  const createCase = async (
+    newCase: Omit<ClientCase, 'id' | 'createdAt' | 'lastActivity' | 'notes'> & {
+      createdAt?: string;
+      requirements?: Record<string, boolean>;
     }
-  };
-
-  const createCase = async (newCase: Omit<ClientCase, 'id' | 'createdAt' | 'lastActivity' | 'notes'> & { createdAt?: string; requirements?: Record<string, boolean> }) => {
-    if (!user) return;
-
+  ) => {
     try {
-      const { data, error } = await supabase
-        .from('client_cases')
-        .insert([
-          {
-            client_name: newCase.clientName,
-            company: newCase.company,
-            email: newCase.email,
-            phone: newCase.phone,
-            initial_contact: newCase.initialContact,
-            status: newCase.status,
-            potential_value: newCase.value,
-            created_by: user.id,
-            created_at: newCase.createdAt || new Date().toISOString(),
-            last_activity: newCase.createdAt || new Date().toISOString(),
-            requirements: newCase.requirements || {}
-          }
-        ])
-        .select()
-        .single();
-
-      if (error) throw error;
-
-      await fetchCases();
-      toast({
-        title: "Success",
-        description: "Client case created successfully",
-      });
+      const created: ClientCase = {
+        id: crypto.randomUUID(),
+        clientName: newCase.clientName,
+        company: newCase.company,
+        email: newCase.email,
+        phone: newCase.phone,
+        initialContact: newCase.initialContact,
+        status: newCase.status,
+        value: newCase.value,
+        requirements: newCase.requirements || {},
+        createdAt: (newCase.createdAt || new Date().toISOString()).split('T')[0],
+        lastActivity: (newCase.createdAt || new Date().toISOString()).split('T')[0],
+        notes: [],
+      };
+      const next = [created, ...loadFromStorage()];
+      persist(next);
+      toast({ title: 'Success', description: 'Client case created successfully' });
     } catch (error) {
       console.error('Error creating case:', error);
-      toast({
-        title: "Error",
-        description: "Failed to create client case",
-        variant: "destructive",
-      });
+      toast({ title: 'Error', description: 'Failed to create client case', variant: 'destructive' });
     }
   };
 
   const updateCase = async (updatedCase: ClientCase, customLastActivity?: string) => {
-    if (!user) return;
-
     try {
-      // Only update last_activity if we're actually changing case data, not just requirements
-      const shouldUpdateLastActivity = customLastActivity !== undefined;
-      
-      const updateData: any = {
-        client_name: updatedCase.clientName,
-        company: updatedCase.company,
-        email: updatedCase.email,
-        phone: updatedCase.phone,
-        initial_contact: updatedCase.initialContact,
-        status: updatedCase.status,
-        potential_value: updatedCase.value,
-        updated_by: user.id,
-        requirements: updatedCase.requirements || {}
-      };
-
-      if (shouldUpdateLastActivity) {
-        updateData.last_activity = customLastActivity;
-      }
-
-      const { error } = await supabase
-        .from('client_cases')
-        .update(updateData)
-        .eq('id', updatedCase.id);
-
-      if (error) throw error;
-
-      await fetchCases();
-      toast({
-        title: "Success",
-        description: "Client case updated successfully",
+      const current = loadFromStorage();
+      const next = current.map(c => {
+        if (c.id !== updatedCase.id) return c;
+        return {
+          ...c,
+          clientName: updatedCase.clientName,
+          company: updatedCase.company,
+          email: updatedCase.email,
+          phone: updatedCase.phone,
+          initialContact: updatedCase.initialContact,
+          status: updatedCase.status,
+          value: updatedCase.value,
+          requirements: updatedCase.requirements || {},
+          lastActivity: customLastActivity !== undefined ? customLastActivity : c.lastActivity,
+        };
       });
+      persist(next);
+      toast({ title: 'Success', description: 'Client case updated successfully' });
     } catch (error) {
       console.error('Error updating case:', error);
-      toast({
-        title: "Error",
-        description: "Failed to update client case",
-        variant: "destructive",
-      });
+      toast({ title: 'Error', description: 'Failed to update client case', variant: 'destructive' });
     }
   };
 
   const deleteCase = async (caseId: string) => {
-    if (!user) {
-      toast({
-        title: "Access Denied",
-        description: "Please log in to delete cases",
-        variant: "destructive",
-      });
-      return;
-    }
-
     try {
-      console.log('Attempting to delete case:', caseId);
-      
-      // Delete the case - notes will be deleted automatically due to CASCADE
-      const { error: caseError } = await supabase
-        .from('client_cases')
-        .delete()
-        .eq('id', caseId);
-
-      if (caseError) {
-        console.error('Delete error:', caseError);
-        throw caseError;
-      }
-
-      console.log('Case deleted successfully');
-      await fetchCases();
-      toast({
-        title: "Success",
-        description: "Client case deleted successfully",
-      });
+      const next = loadFromStorage().filter(c => c.id !== caseId);
+      persist(next);
+      toast({ title: 'Success', description: 'Client case deleted successfully' });
     } catch (error) {
       console.error('Error deleting case:', error);
-      toast({
-        title: "Error",
-        description: "Failed to delete client case. Please try again.",
-        variant: "destructive",
-      });
+      toast({ title: 'Error', description: 'Failed to delete client case.', variant: 'destructive' });
     }
   };
 
   const addNote = async (caseId: string, note: Omit<ClientCase['notes'][0], 'id'>) => {
-    if (!user) return;
-
     try {
-      const { error } = await supabase
-        .from('case_notes')
-        .insert([
-          {
-            case_id: caseId,
-            content: note.content,
-            note_type: note.type,
-            note_date: note.date,
-            note_time: note.time,
-            created_by: user.id
-          }
-        ]);
-
-      if (error) throw error;
-
-      await fetchCases();
-      toast({
-        title: "Success",
-        description: "Note added successfully",
-      });
+      const newNote = { ...note, id: crypto.randomUUID() };
+      const next = loadFromStorage().map(c =>
+        c.id === caseId
+          ? { ...c, notes: [...c.notes, newNote], lastActivity: todayISODate() }
+          : c
+      );
+      persist(next);
+      toast({ title: 'Success', description: 'Note added successfully' });
     } catch (error) {
       console.error('Error adding note:', error);
-      toast({
-        title: "Error",
-        description: "Failed to add note",
-        variant: "destructive",
-      });
+      toast({ title: 'Error', description: 'Failed to add note', variant: 'destructive' });
     }
   };
 
   const deleteNote = async (noteId: string) => {
-    if (!user) {
-      toast({
-        title: "Access Denied",
-        description: "Please log in to delete notes",
-        variant: "destructive",
-      });
-      return;
-    }
-
     try {
-      const { error } = await supabase
-        .from('case_notes')
-        .delete()
-        .eq('id', noteId);
-
-      if (error) throw error;
-
-      await fetchCases();
-      toast({
-        title: "Success",
-        description: "Note deleted successfully",
-      });
+      const next = loadFromStorage().map(c => ({
+        ...c,
+        notes: c.notes.filter(n => n.id !== noteId),
+      }));
+      persist(next);
+      toast({ title: 'Success', description: 'Note deleted successfully' });
     } catch (error) {
       console.error('Error deleting note:', error);
-      toast({
-        title: "Error",
-        description: "Failed to delete note",
-        variant: "destructive",
-      });
-    }
-  };
-
-  const updateNoteDate = async (caseId: string, noteId: string, newDate: string) => {
-    if (!user) {
-      toast({
-        title: "Access Denied",
-        description: "Please log in to edit note dates",
-        variant: "destructive",
-      });
-      return;
-    }
-
-    try {
-      const { error } = await supabase
-        .from('case_notes')
-        .update({ note_date: newDate })
-        .eq('id', noteId);
-
-      if (error) throw error;
-
-      await fetchCases();
-      await mergeNotesOnSameDate(caseId);
-      
-      toast({
-        title: "Success", 
-        description: "Note date updated successfully",
-      });
-    } catch (error) {
-      console.error('Error updating note date:', error);
-      toast({
-        title: "Error",
-        description: "Failed to update note date",
-        variant: "destructive",
-      });
-    }
-  };
-
-  const updateNote = async (noteId: string, content: string, noteType: string) => {
-    if (!user) {
-      toast({
-        title: "Access Denied",
-        description: "Please log in to edit notes",
-        variant: "destructive",
-      });
-      return;
-    }
-
-    try {
-      const { error } = await supabase
-        .from('case_notes')
-        .update({ 
-          content: content,
-          note_type: noteType
-        })
-        .eq('id', noteId);
-
-      if (error) throw error;
-
-      await fetchCases();
-      toast({
-        title: "Success",
-        description: "Note updated successfully",
-      });
-    } catch (error) {
-      console.error('Error updating note:', error);
-      toast({
-        title: "Error",
-        description: "Failed to update note",
-        variant: "destructive",
-      });
+      toast({ title: 'Error', description: 'Failed to delete note', variant: 'destructive' });
     }
   };
 
   const mergeNotesOnSameDate = async (caseId: string) => {
-    if (!user) return;
-
     try {
-      // Get all notes for the case
-      const { data: notes, error: fetchError } = await supabase
-        .from('case_notes')
-        .select('*')
-        .eq('case_id', caseId)
-        .order('note_date', { ascending: true });
-
-      if (fetchError) throw fetchError;
-
-      // Group notes by date
-      const notesByDate: Record<string, any[]> = {};
-      notes?.forEach(note => {
-        if (!notesByDate[note.note_date]) {
-          notesByDate[note.note_date] = [];
-        }
-        notesByDate[note.note_date].push(note);
-      });
-
-      // Merge notes that have the same date
-      for (const [date, dateNotes] of Object.entries(notesByDate)) {
-        if (dateNotes.length > 1) {
-          // Keep the first note and merge content from others
-          const primaryNote = dateNotes[0];
-          const mergedContent = dateNotes.map(note => note.content).join('\n\n');
-          const mergedTypes = [...new Set(dateNotes.map(note => note.note_type))];
-          
-          // Update the primary note with merged content
-          const { error: updateError } = await supabase
-            .from('case_notes')
-            .update({
-              content: mergedContent,
-              note_type: mergedTypes.length === 1 ? mergedTypes[0] : 'other'
-            })
-            .eq('id', primaryNote.id);
-
-          if (updateError) throw updateError;
-
-          // Delete the other notes
-          const idsToDelete = dateNotes.slice(1).map(note => note.id);
-          if (idsToDelete.length > 0) {
-            const { error: deleteError } = await supabase
-              .from('case_notes')
-              .delete()
-              .in('id', idsToDelete);
-
-            if (deleteError) throw deleteError;
+      const current = loadFromStorage();
+      const next = current.map(c => {
+        if (c.id !== caseId) return c;
+        const byDate: Record<string, ClientCase['notes']> = {};
+        c.notes.forEach(n => {
+          (byDate[n.date] ||= []).push(n);
+        });
+        const merged: ClientCase['notes'] = [];
+        Object.entries(byDate).forEach(([, group]) => {
+          if (group.length === 1) {
+            merged.push(group[0]);
+          } else {
+            const types = [...new Set(group.map(n => n.type))];
+            merged.push({
+              ...group[0],
+              content: group.map(n => n.content).join('\n\n'),
+              type: (types.length === 1 ? types[0] : 'other') as ClientCase['notes'][0]['type'],
+            });
           }
-        }
-      }
-
-      await fetchCases();
+        });
+        return { ...c, notes: merged };
+      });
+      persist(next);
     } catch (error) {
       console.error('Error merging notes:', error);
-      toast({
-        title: "Error",
-        description: "Failed to merge notes",
-        variant: "destructive",
-      });
+      toast({ title: 'Error', description: 'Failed to merge notes', variant: 'destructive' });
     }
   };
 
-  useEffect(() => {
-    if (user) {
-      fetchCases();
+  const updateNoteDate = async (caseId: string, noteId: string, newDate: string) => {
+    try {
+      const next = loadFromStorage().map(c =>
+        c.id === caseId
+          ? { ...c, notes: c.notes.map(n => (n.id === noteId ? { ...n, date: newDate } : n)) }
+          : c
+      );
+      persist(next);
+      await mergeNotesOnSameDate(caseId);
+      toast({ title: 'Success', description: 'Note date updated successfully' });
+    } catch (error) {
+      console.error('Error updating note date:', error);
+      toast({ title: 'Error', description: 'Failed to update note date', variant: 'destructive' });
     }
-  }, [user]);
+  };
+
+  const updateNote = async (noteId: string, content: string, noteType: string) => {
+    try {
+      const next = loadFromStorage().map(c => ({
+        ...c,
+        notes: c.notes.map(n =>
+          n.id === noteId
+            ? { ...n, content, type: noteType as ClientCase['notes'][0]['type'] }
+            : n
+        ),
+      }));
+      persist(next);
+      toast({ title: 'Success', description: 'Note updated successfully' });
+    } catch (error) {
+      console.error('Error updating note:', error);
+      toast({ title: 'Error', description: 'Failed to update note', variant: 'destructive' });
+    }
+  };
 
   return {
     cases,
@@ -425,6 +238,6 @@ export const useClientCases = () => {
     updateNote,
     updateNoteDate,
     mergeNotesOnSameDate,
-    refetch: fetchCases
+    refetch: fetchCases,
   };
 };

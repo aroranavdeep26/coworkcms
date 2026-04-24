@@ -1,73 +1,53 @@
-# Welcome to your Lovable project
+# Client Cases — Lightweight Local CRM
 
-## Project info
+A simple, single-user CRM for tracking client cases, requirements, and notes. Runs entirely in your browser — no backend, no signup, no setup.
 
-**URL**: https://lovable.dev/projects/35c20fd5-b307-40f4-9214-1fc417290582
+## Features
 
-## How can I edit this code?
+- 📊 Dashboard with stats (Total / Active / Converted / Conversion Rate)
+- 🔍 Search & filter cases by status (All / Active / Converted / Lost)
+- ➕ Create cases with client info, contact type, value, and requirements
+- 📝 Add, edit, and delete dated notes per case
+- ✅ Requirements checklist per case
+- 📤 Export all cases to Excel (`.xlsx`)
+- 🎨 Modern UI built with shadcn/ui + Tailwind
 
-There are several ways of editing your application.
+## How data is stored
 
-**Use Lovable**
+All data lives in your browser's `localStorage` under the key `client_cases_v1`. That means:
 
-Simply visit the [Lovable Project](https://lovable.dev/projects/35c20fd5-b307-40f4-9214-1fc417290582) and start prompting.
+- ✅ Works offline
+- ✅ Zero setup, zero cost
+- ✅ Completely private — nothing leaves your device
+- ⚠️ Data is per-browser. Clearing site data or switching browsers gives you a fresh, empty app.
+- ⚠️ Not suitable for sharing data between multiple users or devices.
 
-Changes made via Lovable will be committed automatically to this repo.
+If you need multi-user/cloud sync, fork this project and wire up a backend (e.g. Supabase, Firebase) by replacing `src/hooks/useClientCases.ts`.
 
-**Use your preferred IDE**
+## Run locally
 
-If you want to work locally using your own IDE, you can clone this repo and push changes. Pushed changes will also be reflected in Lovable.
-
-The only requirement is having Node.js & npm installed - [install with nvm](https://github.com/nvm-sh/nvm#installing-and-updating)
-
-Follow these steps:
+Requires Node.js 18+.
 
 ```sh
-# Step 1: Clone the repository using the project's Git URL.
-git clone <YOUR_GIT_URL>
-
-# Step 2: Navigate to the project directory.
-cd <YOUR_PROJECT_NAME>
-
-# Step 3: Install the necessary dependencies.
-npm i
-
-# Step 4: Start the development server with auto-reloading and an instant preview.
+npm install
 npm run dev
 ```
 
-**Edit a file directly in GitHub**
+Then open the URL printed in the terminal (usually http://localhost:5173).
 
-- Navigate to the desired file(s).
-- Click the "Edit" button (pencil icon) at the top right of the file view.
-- Make your changes and commit the changes.
+## Build
 
-**Use GitHub Codespaces**
+```sh
+npm run build
+npm run preview
+```
 
-- Navigate to the main page of your repository.
-- Click on the "Code" button (green button) near the top right.
-- Select the "Codespaces" tab.
-- Click on "New codespace" to launch a new Codespace environment.
-- Edit files directly within the Codespace and commit and push your changes once you're done.
+## Tech stack
 
-## What technologies are used for this project?
+- Vite + React + TypeScript
+- Tailwind CSS + shadcn/ui
+- `xlsx` for Excel export
 
-This project is built with:
+## License
 
-- Vite
-- TypeScript
-- React
-- shadcn-ui
-- Tailwind CSS
-
-## How can I deploy this project?
-
-Simply open [Lovable](https://lovable.dev/projects/35c20fd5-b307-40f4-9214-1fc417290582) and click on Share -> Publish.
-
-## Can I connect a custom domain to my Lovable project?
-
-Yes, you can!
-
-To connect a domain, navigate to Project > Settings > Domains and click Connect Domain.
-
-Read more here: [Setting up a custom domain](https://docs.lovable.dev/tips-tricks/custom-domain#step-by-step-guide)
+Free to use, fork, and modify. No warranty.

@@ -1,0 +1,18 @@
+# Client Chronicles
+
+> A client-side CRM application for tracking your client's journey from first contact to final conversion.
+
+Client Chronicles is a lightweight, open-source CRM built as a single-page React application. It runs entirely in the browser with no backend dependencies, making it easy to fork, modify, and self-host.
+
+## Pages
+
+- [/](/): Main CRM dashboard — view, create, and manage client cases, track requirements, and monitor conversion pipelines.
+
+## Features
+
+- Case management with status tracking
+- Client requirement logging
+- Detail-rich case cards and modals
+- Fully client-side — no server or database required
+- Built with React, Tailwind CSS, and shadcn/ui
+- MIT-licensed and open for community contributions

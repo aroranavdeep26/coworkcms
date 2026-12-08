@@ -48,6 +48,9 @@ npm run preview
 - Tailwind CSS + shadcn/ui
 - `xlsx` for Excel export
 
+## Preview
+Goto: https://coworkcms.lovable.app/
+
 ## License
 
 Free to use, fork, and modify. No warranty.

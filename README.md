@@ -42,6 +42,10 @@ npm run build
 npm run preview
 ```
 
+## Deploy to GitHub Pages
+
+The included GitHub Actions workflow builds and deploys the app whenever you push to `main` (or run it manually from the Actions tab). In your repository, open **Settings → Pages** and set the publishing source to **GitHub Actions**. The workflow automatically handles both repository URLs and `username.github.io` sites.
+
 ## Tech stack
 
 - Vite + React + TypeScript

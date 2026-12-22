@@ -1,12 +1,13 @@
 
-import { useState } from "react";
-import { Plus, Search, Filter, TrendingUp, Users, CheckCircle, Download, Trash2 } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { Plus, Search, Filter, TrendingUp, Users, CheckCircle, Download, Trash2, CircleHelp } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import CaseCard from "@/components/CaseCard";
 import CreateCaseModal from "@/components/CreateCaseModal";
 import CaseDetailModal from "@/components/CaseDetailModal";
+import GuidedWalkthrough from "@/components/GuidedWalkthrough";
 import { useClientCases, ClientCase } from "@/hooks/useClientCases";
 import { useAuth } from "@/contexts/AuthContext";
 import { useToast } from "@/hooks/use-toast";
@@ -19,6 +20,29 @@ const Index = () => {
   const [statusFilter, setStatusFilter] = useState<string>('all');
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
   const [selectedCase, setSelectedCase] = useState<ClientCase | null>(null);
+  const [isWalkthroughOpen, setIsWalkthroughOpen] = useState(false);
+  const tourTriggerRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    if (loading) return;
+
+    try {
+      if (localStorage.getItem("client-management-walkthrough-seen") !== "true") {
+        setIsWalkthroughOpen(true);
+      }
+    } catch {
+      setIsWalkthroughOpen(true);
+    }
+  }, [loading]);
+
+  const closeWalkthrough = () => {
+    try {
+      localStorage.setItem("client-management-walkthrough-seen", "true");
+    } catch {
+      // The walkthrough remains available from the header if browser storage is disabled.
+    }
+    setIsWalkthroughOpen(false);
+  };
 
   const filteredCases = cases.filter(clientCase => {
     const matchesSearch = clientCase.clientName.toLowerCase().includes(searchTerm.toLowerCase()) ||
@@ -111,16 +135,27 @@ const Index = () => {
       <div className="container mx-auto px-4 py-8">
         {/* Header */}
         <div className="mb-8">
-          <div className="flex justify-between items-start">
+          <div className="flex flex-col gap-4 sm:flex-row sm:justify-between sm:items-start" data-tour="dashboard-header">
             <div>
               <h1 className="text-4xl font-bold text-primary mb-2">Client Management System</h1>
               <p className="text-muted-foreground">Track your client journey from first contact to conversion</p>
             </div>
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2">
+              <Button
+                ref={tourTriggerRef}
+                onClick={() => setIsWalkthroughOpen(true)}
+                variant="outline"
+                className="flex items-center gap-2 border-primary text-primary hover:bg-primary hover:text-primary-foreground"
+                aria-label="Replay the app walkthrough"
+              >
+                <CircleHelp className="h-4 w-4" />
+                Quick tour
+              </Button>
               <Button 
                 onClick={handleExportToExcel}
                 variant="outline"
                 className="flex items-center gap-2 border-primary text-primary hover:bg-primary hover:text-primary-foreground"
+                data-tour="export"
               >
                 <Download className="h-4 w-4" />
                 Export to Excel
@@ -130,7 +165,7 @@ const Index = () => {
         </div>
 
         {/* Stats Cards */}
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
+        <div className="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8" data-tour="metrics">
           <Card className="bg-card border-border shadow-sm hover:shadow-md transition-shadow">
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
               <CardTitle className="text-sm font-medium text-muted-foreground">Total Cases</CardTitle>
@@ -174,7 +209,7 @@ const Index = () => {
 
         {/* Controls */}
         <div className="flex flex-col sm:flex-row gap-4 mb-8">
-          <div className="relative flex-1">
+          <div className="relative flex-1" data-tour="search">
             <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-muted-foreground h-4 w-4" />
             <Input
               placeholder="Search clients or companies..."
@@ -184,7 +219,7 @@ const Index = () => {
             />
           </div>
           
-          <div className="flex gap-2">
+          <div className="flex gap-2" data-tour="filters">
             <Button
               variant={statusFilter === 'all' ? 'default' : 'outline'}
               onClick={() => setStatusFilter('all')}
@@ -216,6 +251,7 @@ const Index = () => {
           <Button 
             onClick={() => setIsCreateModalOpen(true)}
             className="bg-primary hover:bg-primary/90 text-primary-foreground flex items-center gap-2"
+            data-tour="new-case"
           >
             <Plus className="h-4 w-4" />
             New Case
@@ -223,45 +259,47 @@ const Index = () => {
         </div>
 
         {/* Cases Grid */}
-        <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-6">
-          {filteredCases.map((clientCase) => (
-            <div key={clientCase.id} className="relative group">
-              <CaseCard
-                case={clientCase}
-                onClick={() => setSelectedCase(clientCase)}
-              />
-              <Button
-                size="sm"
-                variant="destructive"
-                className="absolute top-2 right-2 opacity-0 group-hover:opacity-100 transition-opacity h-8 w-8 p-0"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  handleDeleteCase(clientCase.id);
-                }}
-              >
-                <Trash2 className="h-4 w-4" />
-              </Button>
-            </div>
-          ))}
-        </div>
-
-        {filteredCases.length === 0 && (
-          <div className="text-center py-12">
-            <div className="text-muted-foreground mb-4">
-              <Users className="h-16 w-16 mx-auto" />
-            </div>
-            <h3 className="text-lg font-medium text-foreground mb-2">No cases found</h3>
-            <p className="text-muted-foreground mb-6">
-              {searchTerm ? 'Try adjusting your search terms.' : 'Get started by creating your first client case.'}
-            </p>
-            {!searchTerm && (
-              <Button onClick={() => setIsCreateModalOpen(true)} className="bg-primary hover:bg-primary/90 text-primary-foreground">
-                <Plus className="h-4 w-4 mr-2" />
-                Create Your First Case
-              </Button>
-            )}
+        <div className="space-y-6" data-tour="case-list">
+          <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-6">
+            {filteredCases.map((clientCase) => (
+              <div key={clientCase.id} className="relative group">
+                <CaseCard
+                  case={clientCase}
+                  onClick={() => setSelectedCase(clientCase)}
+                />
+                <Button
+                  size="sm"
+                  variant="destructive"
+                  className="absolute top-2 right-2 opacity-0 group-hover:opacity-100 transition-opacity h-8 w-8 p-0"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    handleDeleteCase(clientCase.id);
+                  }}
+                >
+                  <Trash2 className="h-4 w-4" />
+                </Button>
+              </div>
+            ))}
           </div>
-        )}
+
+          {filteredCases.length === 0 && (
+            <div className="text-center py-12">
+              <div className="text-muted-foreground mb-4">
+                <Users className="h-16 w-16 mx-auto" />
+              </div>
+              <h3 className="text-lg font-medium text-foreground mb-2">No cases found</h3>
+              <p className="text-muted-foreground mb-6">
+                {searchTerm ? 'Try adjusting your search terms.' : 'Get started by creating your first client case.'}
+              </p>
+              {!searchTerm && (
+                <Button onClick={() => setIsCreateModalOpen(true)} className="bg-primary hover:bg-primary/90 text-primary-foreground">
+                  <Plus className="h-4 w-4 mr-2" />
+                  Create Your First Case
+                </Button>
+              )}
+            </div>
+          )}
+        </div>
       </div>
 
       {/* Modals */}
@@ -285,6 +323,7 @@ const Index = () => {
           onDelete={selectedCase ? () => handleDeleteCase(selectedCase.id) : undefined}
         />
       )}
+      <GuidedWalkthrough isOpen={isWalkthroughOpen} onClose={closeWalkthrough} />
     </div>
   );
 };

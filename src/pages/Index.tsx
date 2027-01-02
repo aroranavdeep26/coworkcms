@@ -9,8 +9,8 @@ import CreateCaseModal from "@/components/CreateCaseModal";
 import CaseDetailModal from "@/components/CaseDetailModal";
 import GuidedWalkthrough from "@/components/GuidedWalkthrough";
 import { useClientCases, ClientCase } from "@/hooks/useClientCases";
-import { useAuth } from "@/contexts/AuthContext";
 import { useToast } from "@/hooks/use-toast";
+import { isSampleCase } from "@/lib/sampleCases";
 import * as XLSX from 'xlsx';
 
 const Index = () => {
@@ -20,6 +20,7 @@ const Index = () => {
   const [statusFilter, setStatusFilter] = useState<string>('all');
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
   const [selectedCase, setSelectedCase] = useState<ClientCase | null>(null);
+  const [caseDetailTab, setCaseDetailTab] = useState<"overview" | "requirements" | "timeline">("overview");
   const [isWalkthroughOpen, setIsWalkthroughOpen] = useState(false);
   const tourTriggerRef = useRef<HTMLButtonElement>(null);
 
@@ -42,6 +43,27 @@ const Index = () => {
       // The walkthrough remains available from the header if browser storage is disabled.
     }
     setIsWalkthroughOpen(false);
+    setSelectedCase(null);
+  };
+
+  const tourCase = cases.find(isSampleCase) ?? cases[0] ?? null;
+
+  const handleWalkthroughStepChange = (step: { target: string }) => {
+    const detailTabs = {
+      "case-overview": "overview",
+      "case-requirements": "requirements",
+      "case-note-entry": "timeline",
+      "case-timeline": "timeline",
+    } as const;
+    const nextTab = detailTabs[step.target as keyof typeof detailTabs];
+
+    if (nextTab && tourCase) {
+      setSelectedCase(tourCase);
+      setCaseDetailTab(nextTab);
+      return;
+    }
+
+    setSelectedCase(null);
   };
 
   const filteredCases = cases.filter(clientCase => {
@@ -267,6 +289,9 @@ const Index = () => {
                   case={clientCase}
                   onClick={() => setSelectedCase(clientCase)}
                 />
+                {clientCase.id === tourCase?.id && (
+                  <div className="pointer-events-none absolute inset-0" data-tour="case-card" aria-hidden="true" />
+                )}
                 <Button
                   size="sm"
                   variant="destructive"
@@ -321,9 +346,17 @@ const Index = () => {
           onUpdateNoteDate={updateNoteDate}
           onRefresh={refetch}
           onDelete={selectedCase ? () => handleDeleteCase(selectedCase.id) : undefined}
+          activeTab={caseDetailTab}
+          onActiveTabChange={setCaseDetailTab}
+          walkthroughMode={isWalkthroughOpen}
         />
       )}
-      <GuidedWalkthrough isOpen={isWalkthroughOpen} onClose={closeWalkthrough} />
+      <GuidedWalkthrough
+        isOpen={isWalkthroughOpen}
+        hasCases={!!tourCase}
+        onClose={closeWalkthrough}
+        onStepChange={handleWalkthroughStepChange}
+      />
     </div>
   );
 };

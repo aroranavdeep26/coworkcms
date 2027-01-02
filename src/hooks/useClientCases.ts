@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useToast } from '@/hooks/use-toast';
+import { loadInitialCases } from '@/lib/sampleCases';
 
 export interface ClientCase {
   id: string;
@@ -52,8 +53,14 @@ export const useClientCases = () => {
   const { toast } = useToast();
 
   useEffect(() => {
-    setCases(loadFromStorage());
-    setLoading(false);
+    try {
+      setCases(loadInitialCases(window.localStorage));
+    } catch (error) {
+      console.error('Failed to initialize cases from storage:', error);
+      setCases([]);
+    } finally {
+      setLoading(false);
+    }
   }, []);
 
   const persist = useCallback((next: ClientCase[]) => {

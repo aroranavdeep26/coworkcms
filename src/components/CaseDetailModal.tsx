@@ -29,9 +29,12 @@ interface CaseDetailModalProps {
   onUpdateNoteDate: (caseId: string, noteId: string, newDate: string) => void;
   onRefresh: () => void;
   onDelete?: () => void;
+  activeTab: "overview" | "requirements" | "timeline";
+  onActiveTabChange: (tab: "overview" | "requirements" | "timeline") => void;
+  walkthroughMode?: boolean;
 }
 
-const CaseDetailModal = ({ case: clientCase, isOpen, onClose, onUpdateCase, onAddNote, onDeleteNote, onUpdateNote, onUpdateNoteDate, onRefresh, onDelete }: CaseDetailModalProps) => {
+const CaseDetailModal = ({ case: clientCase, isOpen, onClose, onUpdateCase, onAddNote, onDeleteNote, onUpdateNote, onUpdateNoteDate, onRefresh, onDelete, activeTab, onActiveTabChange, walkthroughMode = false }: CaseDetailModalProps) => {
   const { user } = useAuth();
   const { isAdmin } = useAdmin();
   const [editMode, setEditMode] = useState(false);
@@ -279,14 +282,14 @@ const CaseDetailModal = ({ case: clientCase, isOpen, onClose, onUpdateCase, onAd
           </div>
         </DialogHeader>
 
-        <Tabs defaultValue="overview" className="w-full">
+        <Tabs value={activeTab} onValueChange={(value) => onActiveTabChange(value as "overview" | "requirements" | "timeline")} className="w-full">
           <TabsList className="grid w-full grid-cols-3">
             <TabsTrigger value="overview">Overview</TabsTrigger>
             <TabsTrigger value="requirements">Requirements</TabsTrigger>
             <TabsTrigger value="timeline">Timeline</TabsTrigger>
           </TabsList>
 
-          <TabsContent value="overview" className="space-y-6">
+          <TabsContent value="overview" className="space-y-6" data-tour="case-overview">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               {/* Contact Information */}
               <Card className="bg-card border-border">
@@ -357,7 +360,7 @@ const CaseDetailModal = ({ case: clientCase, isOpen, onClose, onUpdateCase, onAd
             </div>
           </TabsContent>
 
-          <TabsContent value="requirements" className="space-y-6">
+          <TabsContent value="requirements" className="space-y-6" data-tour="case-requirements">
             <Card className="bg-card border-border">
               <CardHeader>
                 <CardTitle className="text-lg text-foreground">Client Requirements</CardTitle>
@@ -427,7 +430,7 @@ const CaseDetailModal = ({ case: clientCase, isOpen, onClose, onUpdateCase, onAd
 
           <TabsContent value="timeline" className="space-y-6">
             {/* Add Note Section */}
-            <Card className="bg-card border-border">
+            <Card className="bg-card border-border" data-tour="case-note-entry">
               <CardHeader>
                 <CardTitle className="text-lg text-foreground">Add New Note</CardTitle>
               </CardHeader>
@@ -519,7 +522,7 @@ const CaseDetailModal = ({ case: clientCase, isOpen, onClose, onUpdateCase, onAd
             </Card>
 
             {/* Notes Timeline */}
-            <Card className="bg-card border-border">
+            <Card className="bg-card border-border" data-tour="case-timeline">
               <CardHeader>
                 <div className="flex justify-between items-center">
                   <CardTitle className="text-lg text-foreground">Activity Timeline</CardTitle>

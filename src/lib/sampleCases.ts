@@ -3,6 +3,8 @@ import type { ClientCase } from "@/hooks/useClientCases";
 export const CASES_STORAGE_KEY = "client_cases_v1";
 export const SAMPLE_CASES_SEEDED_KEY = "client_cases_samples_seeded_v1";
 
+export const isSampleCase = (clientCase: Pick<ClientCase, "id">) => clientCase.id.startsWith("demo-");
+
 type StoragePort = Pick<Storage, "getItem" | "setItem">;
 
 const localDateString = (date: Date) => {

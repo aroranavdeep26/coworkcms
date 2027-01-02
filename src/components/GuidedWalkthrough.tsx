@@ -8,6 +8,13 @@ type TourStep = {
   description: string;
 };
 
+type GuidedWalkthroughProps = {
+  isOpen: boolean;
+  hasCases: boolean;
+  onClose: () => void;
+  onStepChange: (step: TourStep) => void;
+};
+
 type TargetPosition = {
   top: number;
   left: number;
@@ -15,7 +22,7 @@ type TargetPosition = {
   height: number;
 };
 
-const steps: TourStep[] = [
+const dashboardSteps: TourStep[] = [
   {
     target: "dashboard-header",
     title: "Welcome to your client dashboard",
@@ -43,26 +50,77 @@ const steps: TourStep[] = [
   },
   {
     target: "case-list",
-    title: "Open a case to keep it moving",
-    description: "Your cases appear here. Open any case to update its stage, keep dated notes, and manage its requirements. Start with New Case if the list is empty.",
+    title: "Your cases live here",
+    description: "Each card summarizes a client, stage, value, and recent activity. Open one to see its details and keep the work moving.",
   },
   {
-    target: "export",
-    title: "Export your case list",
-    description: "Download your cases as an Excel spreadsheet whenever you need a separate copy of your records.",
+    target: "case-card",
+    title: "Explore an example case",
+    description: "Example cases are marked clearly and are fictional. You can open, edit, or delete them just like any case you create.",
   },
 ];
 
-type GuidedWalkthroughProps = {
-  isOpen: boolean;
-  onClose: () => void;
+const caseDetailSteps: TourStep[] = [
+  {
+    target: "case-overview",
+    title: "Review the case overview",
+    description: "See the client's contact details, recorded value, creation date, and current stage. Change the stage as the conversation progresses.",
+  },
+  {
+    target: "case-requirements",
+    title: "Track what the client needs",
+    description: "Use Requirements as a checklist for workspace or service needs. Update items as you learn more about the client.",
+  },
+  {
+    target: "case-note-entry",
+    title: "Add dated case history",
+    description: "Record a call, email, meeting, or follow-up with its date. Notes help you and your team remember what happened and what comes next.",
+  },
+  {
+    target: "case-timeline",
+    title: "Review the activity timeline",
+    description: "Past notes appear newest first. You can correct a note's date or edit its text and type, keeping the case history useful and current.",
+  },
+];
+
+const exportStep: TourStep = {
+  target: "export",
+  title: "Export your case list",
+  description: "Download your cases as an Excel spreadsheet whenever you need a separate copy of your records.",
 };
 
-const GuidedWalkthrough = ({ isOpen, onClose }: GuidedWalkthroughProps) => {
+const buildSteps = (hasCases: boolean) => [
+  ...dashboardSteps,
+  ...(hasCases ? caseDetailSteps : []),
+  exportStep,
+];
+
+/*
+ * The case-specific steps are included only when there is a record to open.
+ */
+const getSteps = (hasCases: boolean) => buildSteps(hasCases);
+
+/*
+ * Keep the walkthrough usable for a visitor who has removed every example case.
+ */
+const stepsWithoutCase = [
+  ...dashboardSteps.filter((step) => step.target !== "case-card"),
+  exportStep,
+];
+
+const stepsFor = (hasCases: boolean) => hasCases ? getSteps(true) : stepsWithoutCase;
+
+/*
+ * Stable target names are also used by the dashboard and case detail view.
+ */
+const resolveSteps = (hasCases: boolean) => stepsFor(hasCases);
+
+const GuidedWalkthrough = ({ isOpen, hasCases, onClose, onStepChange }: GuidedWalkthroughProps) => {
   const [stepIndex, setStepIndex] = useState(0);
   const [position, setPosition] = useState<TargetPosition | null>(null);
   const popoverRef = useRef<HTMLDivElement>(null);
   const nextButtonRef = useRef<HTMLButtonElement>(null);
+  const steps = resolveSteps(hasCases);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -72,12 +130,20 @@ const GuidedWalkthrough = ({ isOpen, onClose }: GuidedWalkthroughProps) => {
 
   useEffect(() => {
     if (!isOpen) return;
+    onStepChange(steps[stepIndex]);
+  }, [isOpen, onStepChange, stepIndex, steps]);
+
+  useEffect(() => {
+    if (!isOpen) return;
 
     const activeStep = steps[stepIndex];
-    const target = document.querySelector<HTMLElement>(`[data-tour="${activeStep.target}"]`);
-    if (!target) return;
+    let target: HTMLElement | null = null;
+    let firstFrame = 0;
+    let secondFrame = 0;
 
     const updatePosition = () => {
+      target = document.querySelector<HTMLElement>(`[data-tour="${activeStep.target}"]`);
+      if (!target) return;
       const rect = target.getBoundingClientRect();
       const left = Math.max(4, Math.min(rect.left - 6, window.innerWidth - 20));
       const top = Math.max(4, Math.min(rect.top - 6, window.innerHeight - 20));
@@ -89,9 +155,16 @@ const GuidedWalkthrough = ({ isOpen, onClose }: GuidedWalkthroughProps) => {
       });
     };
 
-    target.scrollIntoView({ behavior: "smooth", block: "center", inline: "nearest" });
-    let firstFrame = 0;
-    let secondFrame = 0;
+    const observer = new MutationObserver(() => {
+      if (!target) {
+        target = document.querySelector<HTMLElement>(`[data-tour="${activeStep.target}"]`);
+        target?.scrollIntoView({ behavior: "smooth", block: "center", inline: "nearest" });
+      }
+      updatePosition();
+    });
+    observer.observe(document.body, { childList: true, subtree: true });
+    target = document.querySelector<HTMLElement>(`[data-tour="${activeStep.target}"]`);
+    target?.scrollIntoView({ behavior: "smooth", block: "center", inline: "nearest" });
     firstFrame = window.requestAnimationFrame(() => {
       updatePosition();
       secondFrame = window.requestAnimationFrame(updatePosition);
@@ -102,10 +175,11 @@ const GuidedWalkthrough = ({ isOpen, onClose }: GuidedWalkthroughProps) => {
     return () => {
       window.cancelAnimationFrame(firstFrame);
       window.cancelAnimationFrame(secondFrame);
+      observer.disconnect();
       window.removeEventListener("scroll", updatePosition, true);
       window.removeEventListener("resize", updatePosition);
     };
-  }, [isOpen, stepIndex]);
+  }, [isOpen, stepIndex, steps]);
 
   useEffect(() => {
     if (isOpen) nextButtonRef.current?.focus();

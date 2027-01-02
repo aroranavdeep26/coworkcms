@@ -2,6 +2,7 @@ import { Calendar, MapPin, Phone, Mail, IndianRupee } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { ClientCase } from "@/hooks/useClientCases";
+import { isSampleCase } from "@/lib/sampleCases";
 
 interface CaseCardProps {
   case: ClientCase;
@@ -55,6 +56,12 @@ const CaseCard = ({ case: clientCase, onClick }: CaseCardProps) => {
             {clientCase.status.charAt(0).toUpperCase() + clientCase.status.slice(1)}
           </Badge>
         </div>
+
+        {isSampleCase(clientCase) && (
+          <Badge variant="outline" className="w-fit border-primary/40 text-primary">
+            Example case
+          </Badge>
+        )}
         
         <Badge variant="outline" className={`${getContactTypeColor(clientCase.initialContact)} w-fit`}>
           {getContactTypeLabel(clientCase.initialContact)}
